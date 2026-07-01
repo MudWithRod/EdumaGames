@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EdumaGames</title>
+<style>
+  :root{
+    --bg:#0d0d1a; --panel:#161629; --accent:#7c5cff; --accent2:#00e0d3;
+    --text:#f0f0ff; --muted:#8a8aa8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI',Arial,sans-serif; background:
+      radial-gradient(circle at 20% 20%, #1a1a3a 0%, #0d0d1a 60%);
+    color:var(--text); min-height:100vh;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px; background:rgba(20,20,40,0.8); backdrop-filter:blur(6px);
+    position:sticky; top:0; z-index:50; border-bottom:1px solid #2a2a4a;
+  }
+  header h1{
+    margin:0; font-size:26px; letter-spacing:1px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    cursor:pointer;
+  }
+  #homeBtn{ display:none; background:var(--accent); border:none; color:white;
+    padding:8px 16px; border-radius:8px; cursor:pointer; font-weight:600;}
+  #homeBtn:hover{opacity:0.85;}
+  main{padding:30px;}
+  #hub h2{color:var(--muted); font-weight:400; margin-bottom:20px;}
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+    gap:22px;
+  }
+  .card{
+    background:var(--panel); border-radius:16px; padding:22px; text-align:center;
+    cursor:pointer; border:1px solid #2a2a4a; transition:.25s;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+  .card:hover{ transform:translateY(-6px); border-color:var(--accent); box-shadow:0 10px 30px rgba(124,92,255,.3);}
+  .card .icon{font-size:48px;}
+  .card h3{margin:0;}
+  .card p{margin:0; color:var(--muted); font-size:13px;}
+  .game-view{display:none;}
+  .game-view.active{display:block;}
+  #hub.active{display:block;}
+  #hub{display:block;}
+  .game-header{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;
+  }
+  .game-header h2{margin:0;}
+  .stage{
+    display:flex; justify-content:center; align-items:center; flex-direction:column; gap:10px;
+  }
+  canvas{background:#12122a; border-radius:10px; border:1px solid #2a2a4a; touch-action:none;}
+  .hud{ display:flex; gap:24px; font-size:15px; color:var(--muted); }
+  .hud b{color:var(--accent2);}
+  .btnrow{display:flex; gap:10px; margin-top:8px;}
+  button.pill{
+    background:#22224a; color:var(--text); border:1px solid #33336a; border-radius:20px;
+    padding:8px 18px; cursor:pointer; font-size:14px;
+  }
+  button.pill:hover{background:var(--accent);}
+  .instructions{color:var(--muted); font-size:13px; margin-top:8px; text-align:center; max-width:520px;}
+  /* Tic Tac Toe */
+  #tttBoard{display:grid; grid-template-columns:repeat(3,90px); grid-template-rows:repeat(3,90px); gap:6px;}
+  #tttBoard div{
+    background:#1c1c3a; display:flex; align-items:center; justify-content:center;
+    font-size:42px; font-weight:bold; cursor:pointer; border-radius:8px; color:var(--accent2);
+  }
+  #tttBoard div:hover{background:#2a2a55;}
+  #tttStatus{font-size:18px; margin-top:6px;}
+  footer{text-align:center; color:var(--muted); padding:20px; font-size:13px;}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="logo">🎮 EdumaGames</h1>
+  <button id="homeBtn">⬅ Back to Games</button>
+</header>
+
+<main>
+  <div id="hub">
+    <h2>Choose a game and start playing!</h2>
+    <div class="grid">
+      <div class="card" data-game="dino"><div class="icon">🦖</div><h3>Dino Run</h3><p>Jump over cacti, don't get hit</p></div>
+      <div class="card" data-game="gemdash"><div class="icon">💎</div><h3>GemDash</h3><p>Geometry-Dash style: Cube & Ship modes</p></div>
+      <div class="card" data-game="snake"><div class="icon">🐍</div><h3>Snake</h3><p>Classic snake, eat and grow</p></div>
+      <div class="card" data-game="pacman"><div class="icon">👻</div><h3>Pac-Man</h3><p>Eat dots, avoid ghosts</p></div>
+      <div class="card" data-game="ttt"><div class="icon">❌</div><h3>Tic Tac Toe</h3><p>Classic 2-player / vs CPU</p></div>
+    </div>
+  </div>
+
+  <!-- DINO -->
+  <div class="game-view" id="view-dino">
+    <div class="game-header"><h2>🦖 Dino Run</h2>
+      <div class="hud"><span>Score: <b id="dinoScore">0</b></span><span>Best: <b id="dinoBest">0</b></span></div>
+    </div>
+    <div class="stage">
+      <canvas id="dinoCanvas" width="800" height="300"></canvas>
+      <div class="btnrow"><button class="pill" id="dinoRestart">Restart</button></div>
+      <p class="instructions">Press SPACE / UP / Tap to jump. Press DOWN to duck. Avoid the cacti!</p>
+    </div>
+  </div>
+
+  <!-- GEMDASH -->
+  <div class="game-view" id="view-gemdash">
+    <div class="game-header"><h2>💎 GemDash</h2>
+      <div class="hud"><span>Mode: <b id="gdMode">Cube</b></span><span>Score: <b id="gdScore">0</b></span><span>Best: <b id="gdBest">0</b></span></div>
+    </div>
+    <div class="stage">
+      <canvas id="gdCanvas" width="800" height="300"></canvas>
+      <div class="btnrow"><button class="pill" id="gdRestart">Restart</button></div>
+      <p class="instructions">Press SPACE / UP / Tap to jump (Cube mode) or fly (Ship mode). Mode switches automatically through the level — this is the "2084" ship section!</p>
+    </div>
+  </div>
+
+  <!-- SNAKE -->
+  <div class="game-view" id="view-snake">
+    <div class="game-header"><h2>🐍 Snake</h2>
+      <div class="hud"><span>Score: <b id="snakeScore">0</b></span><span>Best: <b id="snakeBest">0</b></span></div>
+    </div>
+    <div class="stage">
+      <canvas id="snakeCanvas" width="400" height="400"></canvas>
+      <div class="btnrow"><button class="pill" id="snakeRestart">Restart</button></div>
+      <p class="instructions">Use Arrow Keys / WASD to move. Eat the red food, don't hit the walls or yourself.</p>
+    </div>
+  </div>
+
+  <!-- PACMAN -->
+  <div class="game-view" id="view-pacman">
+    <div class="game-header"><h2>👻 Pac-Man</h2>
+      <div class="hud"><span>Score: <b id="pmScore">0</b></span><span>Lives: <b id="pmLives">3</b></span></div>
+    </div>
+    <div class="stage">
+      <canvas id="pmCanvas" width="399" height="420"></canvas>
+      <div class="btnrow"><button class="pill" id="pmRestart">Restart</button></div>
+      <p class="instructions">Use Arrow Keys / WASD to move Pac-Man. Eat all the dots and avoid the ghosts!</p>
+    </div>
+  </div>
+
+  <!-- TIC TAC TOE -->
+  <div class="game-view" id="view-ttt">
+    <div class="game-header"><h2>❌ Tic Tac Toe</h2></div>
+    <div class="stage">
+      <div class="btnrow">
+        <button class="pill" id="tttVsCpu">vs CPU</button>
+        <button class="pill" id="tttVsPlayer">2 Player</button>
+      </div>
+      <div id="tttBoard"></div>
+      <div id="tttStatus">Choose a mode to start!</div>
+      <div class="btnrow"><button class="pill" id="tttRestart">Restart</button></div>
+    </div>
+  </div>
+</main>
+<footer>EdumaGames — built for fun. All games run locally in your browser, no downloads needed.</footer>
+
+<script>
+/* ===================== NAVIGATION ===================== */
+const hub = document.getElementById('hub');
+const homeBtn = document.getElementById('homeBtn');
+const views = document.querySelectorAll('.game-view');
+let activeLoops = {};
+
+function stopAllLoops(){
+  Object.values(activeLoops).forEach(fn => fn && fn());
+  activeLoops = {};
+}
+
+function showGame(name){
+  hub.style.display = 'none';
+  homeBtn.style.display = 'inline-block';
+  views.forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  if(name === 'dino') startDino();
+  if(name === 'gemdash') startGemDash();
+  if(name === 'snake') startSnake();
+  if(name === 'pacman') startPacman();
+  if(name === 'ttt') initTTT();
+}
+function showHub(){
+  stopAllLoops();
+  hub.style.display = 'block';
+  homeBtn.style.display = 'none';
+  views.forEach(v => v.classList.remove('active'));
+}
+document.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => showGame(c.dataset.game)));
+homeBtn.addEventListener('click', showHub);
+document.getElementById('logo').addEventListener('click', showHub);
+
+/* ===================== DINO RUN ===================== */
+function startDino(){
+  const canvas = document.getElementById('dinoCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('dinoScore');
+  const bestEl = document.getElementById('dinoBest');
+  let best = parseInt(localStorage.getItem('edumagames_dino_best') || '0');
+  bestEl.textContent = best;
+
+  const groundY = 250;
+  let dino, obstacles, speed, score, gameOver, frame, running;
+
+  function reset(){
+    dino = { x:60, y:groundY-40, w:40, h:40, vy:0, ducking:false, grounded:true };
+    obstacles = [];
+    speed = 6;
+    score = 0;
+    gameOver = false;
+    frame = 0;
+    running = true;
+  }
+  reset();
+
+  function spawnObstacle(){
+    const isBird = Math.random() < 0.2 && score > 300;
+    if(isBird){
+      obstacles.push({x:canvas.width, y:groundY-90-Math.random()*30, w:34, h:24, type:'bird'});
+    } else {
+      const h = 30 + Math.random()*30;
+      obstacles.push({x:canvas.width, y:groundY-h, w:22+Math.random()*10, h, type:'cactus'});
+    }
+  }
+
+  function jump(){
+    if(gameOver){ reset(); return; }
+    if(dino.grounded){ dino.vy = -11; dino.grounded=false; }
+  }
+  function duck(v){ dino.ducking = v; }
+
+  function keydown(e){
+    if(e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); }
+    if(e.code === 'ArrowDown'){ duck(true); }
+  }
+  function keyup(e){ if(e.code === 'ArrowDown') duck(false); }
+  function tap(){ jump(); }
+
+  document.addEventListener('keydown', keydown);
+  document.addEventListener('keyup', keyup);
+  canvas.addEventListener('mousedown', tap);
+  canvas.addEventListener('touchstart', tap);
+  document.getElementById('dinoRestart').onclick = reset;
+
+  function loop(){
+    if(!running) return;
+    frame++;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    // ground
+    ctx.strokeStyle = '#33336a'; ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(canvas.width,groundY); ctx.stroke();
+
+    if(!gameOver){
+      // physics
+      dino.vy += 0.6; dino.y += dino.vy;
+      if(dino.y >= groundY-40){ dino.y = groundY-40; dino.vy=0; dino.grounded=true; }
+
+      speed = 6 + score/300;
+      if(frame % Math.max(30, 70-Math.floor(speed*3)) === 0) spawnObstacle();
+
+      obstacles.forEach(o => o.x -= speed);
+      obstacles = obstacles.filter(o => o.x + o.w > 0);
+
+      score += speed*0.05;
+      scoreEl.textContent = Math.floor(score);
+
+      // collision
+      const dh = dino.ducking ? 20 : 40;
+      const dy = dino.ducking ? dino.y+20 : dino.y;
+      for(const o of obstacles){
+        if(dino.x < o.x+o.w && dino.x+dino.w > o.x && dy < o.y+o.h && dy+dh > o.y){
+          gameOver = true;
+          if(Math.floor(score) > best){ best = Math.floor(score); localStorage.setItem('edumagames_dino_best', best); bestEl.textContent = best; }
+        }
+      }
+    }
+
+    // draw dino
+    ctx.fillStyle = '#7c5cff';
+    const dh = dino.ducking ? 20 : 40;
+    const dy = dino.ducking ? dino.y+20 : dino.y;
+    ctx.fillRect(dino.x, dy, dino.w, dh);
+
+    // draw obstacles
+    obstacles.forEach(o => {
+      ctx.fillStyle = o.type === 'bird' ? '#00e0d3' : '#ff5c7c';
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+    });
+
+    if(gameOver){
+      ctx.fillStyle = '#f0f0ff'; ctx.font = 'bold 28px Arial'; ctx.textAlign='center';
+      ctx.fillText('Game Over — Click / Tap / Space to restart', canvas.width/2, canvas.height/2);
+      ctx.textAlign='left';
+    }
+
+    activeLoops['dino_raf'] = null;
+    const id = requestAnimationFrame(loop);
+    activeLoops['dino_raf_id'] = id;
+  }
+  loop();
+  activeLoops['dino'] = () => {
+    document.removeEventListener('keydown', keydown);
+    document.removeEventListener('keyup', keyup);
+    running = false;
+    if(activeLoops['dino_raf_id']) cancelAnimationFrame(activeLoops['dino_raf_id']);
+  };
+}
+
+/* ===================== GEMDASH (Geometry Dash style) ===================== */
+function startGemDash(){
+  const canvas = document.getElementById('gdCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('gdScore');
+  const bestEl = document.getElementById('gdBest');
+  const modeEl = document.getElementById('gdMode');
+  let best = parseInt(localStorage.getItem('edumagames_gd_best') || '0');
+  bestEl.textContent = best;
+
+  const groundY = 260;
+  let player, obstacles, speed, score, gameOver, mode, running, camX, held;
+
+  // level definition: segments with mode + obstacles pattern, repeated & scrolled
+  function reset(){
+    player = { x:80, y:groundY-30, w:26, h:26, vy:0, grounded:true, rot:0 };
+    obstacles = [];
+    speed = 5.5;
+    score = 0;
+    gameOver = false;
+    mode = 'cube'; // cube | ship
+    running = true;
+    camX = 0;
+    held = false;
+    buildLevel();
+  }
+
+  function buildLevel(){
+    obstacles = [];
+    let x = 500;
+    for(let i=0;i<400;i++){
+      const zoneMode = Math.floor(i/8) % 2 === 0 ? 'cube' : 'ship';
+      if(zoneMode === 'cube'){
+        if(Math.random() < 0.5){
+          obstacles.push({x, y:groundY-24, w:24, h:24, type:'spike', mode:'cube'});
+        }
+      } else {
+        const y = groundY - 60 - Math.random()*100;
+        obstacles.push({x, y, w:24, h:24, type:'block', mode:'ship'});
+      }
+      obstacles.push({x, mode:zoneMode, marker:true});
+      x += 90 + Math.random()*60;
+    }
+  }
+
+  function jump(){
+    if(gameOver){ reset(); return; }
+    held = true;
+    if(mode === 'cube' && player.grounded){ player.vy = -9.5; player.grounded = false; }
+  }
+  function release(){ held = false; }
+
+  function keydown(e){
+    if(e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); }
+  }
+  function keyup(e){ if(e.code === 'Space' || e.code === 'ArrowUp') release(); }
+  function down(){ jump(); }
+  function up(){ release(); }
+
+  document.addEventListener('keydown', keydown);
+  document.addEventListener('keyup', keyup);
+  canvas.addEventListener('mousedown', down);
+  canvas.addEventListener('mouseup', up);
+  canvas.addEventListener('touchstart', down);
+  canvas.addEventListener('touchend', up);
+  document.getElementById('gdRestart').onclick = reset;
+
+  reset();
+
+  function loop(){
+    if(!running) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle = '#33336a'; ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(canvas.width,groundY); ctx.stroke();
+
+    if(!gameOver){
+      camX += speed;
+      score += speed*0.05;
+      scoreEl.textContent = Math.floor(score);
+
+      // determine current mode from nearest marker behind player
+      for(const o of obstacles){
+        if(o.marker && o.x - camX <= player.x){ mode = o.mode; }
+      }
+      modeEl.textContent = mode === 'cube' ? 'Cube' : 'Ship (2084)';
+
+      if(mode === 'cube'){
+        player.vy += 0.55; player.y += player.vy;
+        if(player.y >= groundY-26){ player.y = groundY-26; player.vy=0; player.grounded=true; }
+        player.rot += player.grounded ? 0 : 0.15;
+      } else {
+        // ship mode: hold = fly up, release = fall
+        player.vy += held ? -0.4 : 0.4;
+        player.vy = Math.max(-6, Math.min(6, player.vy));
+        player.y += player.vy;
+        player.y = Math.max(20, Math.min(groundY-26, player.y));
+        player.grounded = false;
+      }
+
+      // collisions
+      for(const o of obstacles){
+        if(o.marker) continue;
+        const ox = o.x - camX;
+        if(ox+o.w < 0 || ox > canvas.width) continue;
+        if(player.x < ox+o.w && player.x+player.w > ox && player.y < o.y+o.h && player.y+player.h > o.y){
+          gameOver = true;
+          if(Math.floor(score) > best){ best = Math.floor(score); localStorage.setItem('edumagames_gd_best', best); bestEl.textContent = best; }
+        }
+      }
+      if(player.y >= groundY-1 && mode==='ship'){
+        gameOver = true;
+      }
+    }
+
+    // draw obstacles
+    obstacles.forEach(o => {
+      if(o.marker) return;
+      const ox = o.x - camX;
+      if(ox+ (o.w||0) < 0 || ox > canvas.width) return;
+      ctx.fillStyle = o.type === 'spike' ? '#ff5c7c' : '#00e0d3';
+      if(o.type === 'spike'){
+        ctx.beginPath();
+        ctx.moveTo(ox, o.y+o.h); ctx.lineTo(ox+o.w/2, o.y); ctx.lineTo(ox+o.w, o.y+o.h);
+        ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillRect(ox, o.y, o.w, o.h);
+      }
+    });
+
+    // draw player
+    ctx.save();
+    ctx.translate(player.x+player.w/2, player.y+player.h/2);
+    if(mode==='cube') ctx.rotate(player.rot);
+    ctx.fillStyle = '#7c5cff';
+    ctx.fillRect(-player.w/2, -player.h/2, player.w, player.h);
+    ctx.restore();
+
+    if(gameOver){
+      ctx.fillStyle = '#f0f0ff'; ctx.font = 'bold 26px Arial'; ctx.textAlign='center';
+      ctx.fillText('Game Over — Click / Tap / Space to restart', canvas.width/2, canvas.height/2);
+      ctx.textAlign='left';
+    }
+
+    const id = requestAnimationFrame(loop);
+    activeLoops['gd_raf_id'] = id;
+  }
+  loop();
+  activeLoops['gemdash'] = () => {
+    document.removeEventListener('keydown', keydown);
+    document.removeEventListener('keyup', keyup);
+    running = false;
+    if(activeLoops['gd_raf_id']) cancelAnimationFrame(activeLoops['gd_raf_id']);
+  };
+}
+
+/* ===================== SNAKE ===================== */
+function startSnake(){
+  const canvas = document.getElementById('snakeCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('snakeScore');
+  const bestEl = document.getElementById('snakeBest');
+  let best = parseInt(localStorage.getItem('edumagames_snake_best') || '0');
+  bestEl.textContent = best;
+
+  const cell = 20, cols = canvas.width/cell, rows = canvas.height/cell;
+  let snake, dir, nextDir, food, score, gameOver, timer;
+
+  function reset(){
+    snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+    dir = {x:1,y:0}; nextDir = {x:1,y:0};
+    score = 0; gameOver = false;
+    placeFood();
+    scoreEl.textContent = 0;
+  }
+  function placeFood(){
+    let ok=false;
+    while(!ok){
+      food = { x: Math.floor(Math.random()*cols), y: Math.floor(Math.random()*rows) };
+      ok = !snake.some(s => s.x===food.x && s.y===food.y);
+    }
+  }
+  function keydown(e){
+    const map = { ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+      w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0} };
+    const nd = map[e.key];
+    if(nd && !(nd.x === -dir.x && nd.y === -dir.y)){ nextDir = nd; e.preventDefault(); }
+    if(gameOver && e.code === 'Space') reset();
+  }
+  document.addEventListener('keydown', keydown);
+  document.getElementById('snakeRestart').onclick = reset;
+  reset();
+
+  function tick(){
+    if(gameOver) return draw();
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if(head.x<0||head.x>=cols||head.y<0||head.y>=rows|| snake.some(s=>s.x===head.x&&s.y===head.y)){
+      gameOver = true;
+      if(score > best){ best = score; localStorage.setItem('edumagames_snake_best', best); bestEl.textContent = best; }
+      draw(); return;
+    }
+    snake.unshift(head);
+    if(head.x===food.x && head.y===food.y){ score+=10; scoreEl.textContent = score; placeFood(); }
+    else snake.pop();
+    draw();
+  }
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#ff5c7c';
+    ctx.fillRect(food.x*cell, food.y*cell, cell-2, cell-2);
+    snake.forEach((s,i) => {
+      ctx.fillStyle = i===0 ? '#00e0d3' : '#7c5cff';
+      ctx.fillRect(s.x*cell, s.y*cell, cell-2, cell-2);
+    });
+    if(gameOver){
+      ctx.fillStyle = '#f0f0ff'; ctx.font = 'bold 22px Arial'; ctx.textAlign='center';
+      ctx.fillText('Game Over — Space / Restart button', canvas.width/2, canvas.height/2);
+      ctx.textAlign='left';
+    }
+  }
+  timer = setInterval(tick, 110);
+  activeLoops['snake'] = () => { clearInterval(timer); document.removeEventListener('keydown', keydown); };
+}
+
+/* ===================== PAC-MAN (simplified) ===================== */
+function startPacman(){
+  const canvas = document.getElementById('pmCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('pmScore');
+  const livesEl = document.getElementById('pmLives');
+  const cell = 21;
+  // 19 cols x 20 rows maze, 1=wall 0=path 2=dot
+  const layout = [
+"1111111111111111111",
+"1000000000000000001",
+"1011110111011111101",
+"1211110111011111121",
+"1011110111011111101",
+"1000000000000000001",
+"1011101111101110101",
+"1011101111101110101",
+"1000001110111000001",
+"1111101000101011111",
+"1111101011101011111",
+"1000001011101000001",
+"1011111011101111101",
+"1011111000001111101",
+"1000000111110000001",
+"1211111100111112121".slice(0,19),
+"1000000000000000001",
+"1011110111011111101",
+"1000000000000000001",
+"1111111111111111111",
+  ];
+  let grid, score, lives, gameOver, pac, ghosts, dirQueue, timer;
+
+  function reset(){
+    grid = layout.map(row => row.split('').map(Number));
+    score = 0; lives = 3; gameOver = false;
+    pac = { x:9, y:1, dir:{x:0,y:0}, next:{x:0,y:0} };
+    ghosts = [ {x:1,y:1,color:'#ff5c7c',dir:{x:1,y:0}}, {x:17,y:1,color:'#00e0d3',dir:{x:-1,y:0}}, {x:9,y:18,color:'#ffd93d',dir:{x:0,y:-1}} ];
+    scoreEl.textContent = 0; livesEl.textContent = 3;
+  }
+  function keydown(e){
+    const map = { ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+      w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0} };
+    if(map[e.key]){ pac.next = map[e.key]; e.preventDefault(); }
+  }
+  document.addEventListener('keydown', keydown);
+  document.getElementById('pmRestart').onclick = reset;
+  reset();
+
+  function canMove(x,y){
+    if(y<0||y>=grid.length||x<0||x>=grid[0].length) return false;
+    return grid[y][x] !== 1;
+  }
+  function step(){
+    if(gameOver) return draw();
+    if(canMove(pac.x+pac.next.x, pac.y+pac.next.y)) pac.dir = pac.next;
+    if(canMove(pac.x+pac.dir.x, pac.y+pac.dir.y)){ pac.x += pac.dir.x; pac.y += pac.dir.y; }
+    if(grid[pac.y][pac.x] === 2){ grid[pac.y][pac.x]=0; score+=10; scoreEl.textContent = score; }
+
+    ghosts.forEach(g => {
+      const options = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}].filter(d => canMove(g.x+d.x,g.y+d.y) && !(d.x===-g.dir.x && d.y===-g.dir.y));
+      if(options.length===0){ g.dir = {x:-g.dir.x, y:-g.dir.y}; }
+      else if(Math.random()<0.25 || !canMove(g.x+g.dir.x,g.y+g.dir.y)){ g.dir = options[Math.floor(Math.random()*options.length)]; }
+      if(canMove(g.x+g.dir.x, g.y+g.dir.y)){ g.x += g.dir.x; g.y += g.dir.y; }
+      if(g.x === pac.x && g.y === pac.y){
+        lives--; livesEl.textContent = lives;
+        if(lives<=0){ gameOver = true; } else { pac.x=9; pac.y=1; pac.dir={x:0,y:0}; }
+      }
+    });
+
+    if(grid.flat().every(v => v!==2)) gameOver = true;
+    draw();
+  }
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let y=0;y<grid.length;y++){
+      for(let x=0;x<grid[0].length;x++){
+        const v = grid[y][x];
+        if(v===1){ ctx.fillStyle='#22224a'; ctx.fillRect(x*cell,y*cell,cell,cell); }
+        else if(v===2){ ctx.fillStyle='#ffd93d'; ctx.beginPath(); ctx.arc(x*cell+cell/2,y*cell+cell/2,3,0,7); ctx.fill(); }
+      }
+    }
+    ctx.fillStyle='#7c5cff';
+    ctx.beginPath(); ctx.arc(pac.x*cell+cell/2, pac.y*cell+cell/2, cell/2-2, 0, 2*Math.PI); ctx.fill();
+    ghosts.forEach(g => { ctx.fillStyle=g.color; ctx.beginPath(); ctx.arc(g.x*cell+cell/2, g.y*cell+cell/2, cell/2-3, 0, 2*Math.PI); ctx.fill(); });
+
+    if(gameOver){
+      ctx.fillStyle = '#f0f0ff'; ctx.font = 'bold 22px Arial'; ctx.textAlign='center';
+      ctx.fillText(lives<=0 ? 'Game Over' : 'You Win!', canvas.width/2, canvas.height/2);
+      ctx.textAlign='left';
+    }
+  }
+  timer = setInterval(step, 220);
+  activeLoops['pacman'] = () => { clearInterval(timer); document.removeEventListener('keydown', keydown); };
+}
+
+/* ===================== TIC TAC TOE ===================== */
+function initTTT(){
+  const boardEl = document.getElementById('tttBoard');
+  const statusEl = document.getElementById('tttStatus');
+  let board, turn, mode, over;
+
+  function render(){
+    boardEl.innerHTML = '';
+    board.forEach((v,i) => {
+      const d = document.createElement('div');
+      d.textContent = v || '';
+      d.style.color = v==='X' ? '#7c5cff' : '#00e0d3';
+      d.onclick = () => cellClick(i);
+      boardEl.appendChild(d);
+    });
+  }
+  function reset(){
+    board = Array(9).fill(null); turn = 'X'; over = false;
+    statusEl.textContent = mode ? `Turn: ${turn}` : 'Choose a mode to start!';
+    render();
+  }
+  function winner(b){
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for(const [a,b1,c] of lines){ if(b[a] && b[a]===b[b1] && b[a]===b[c]) return b[a]; }
+    return b.every(v=>v) ? 'draw' : null;
+  }
+  function cellClick(i){
+    if(!mode || over || board[i]) return;
+    board[i] = turn;
+    const w = winner(board);
+    if(w){ over = true; statusEl.textContent = w==='draw' ? "It's a draw!" : `${w} wins!`; render(); return; }
+    turn = turn === 'X' ? 'O' : 'X';
+    render();
+    statusEl.textContent = `Turn: ${turn}`;
+    if(mode === 'cpu' && turn === 'O' && !over){ setTimeout(cpuMove, 350); }
+  }
+  function cpuMove(){
+    const empty = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+    if(empty.length===0) return;
+    // simple: win if possible, else block, else random
+    let move = findBestMove(empty);
+    board[move] = 'O';
+    const w = winner(board);
+    if(w){ over = true; statusEl.textContent = w==='draw' ? "It's a draw!" : `${w} wins!`; render(); return; }
+    turn = 'X'; render(); statusEl.textContent = `Turn: ${turn}`;
+  }
+  function findBestMove(empty){
+    for(const i of empty){ const b=[...board]; b[i]='O'; if(winner(b)==='O') return i; }
+    for(const i of empty){ const b=[...board]; b[i]='X'; if(winner(b)==='X') return i; }
+    if(empty.includes(4)) return 4;
+    return empty[Math.floor(Math.random()*empty.length)];
+  }
+  document.getElementById('tttVsCpu').onclick = () => { mode='cpu'; reset(); };
+  document.getElementById('tttVsPlayer').onclick = () => { mode='2p'; reset(); };
+  document.getElementById('tttRestart').onclick = reset;
+  mode = null; reset();
+  activeLoops['ttt'] = () => {};
+}
+</script>
+</body>
+</html>
